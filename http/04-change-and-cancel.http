@@ -1,0 +1,85 @@
+# A prepaid reservation is changed (the difference is charged) and then cancelled (everything is refunded).
+
+### Staff open a branch
+< ./scripts/new-branch.js
+POST {{host}}/branches
+Authorization: Basic {{staff}} {{staffPassword}}
+Content-Type: application/json
+
+{"code": "{{newBranch}}", "name": "Demo", "zoneId": "Europe/Warsaw"}
+
+### Staff add one Sedan
+POST {{host}}/fleets/{{branch}}/SEDAN/cars
+Authorization: Basic {{staff}} {{staffPassword}}
+Content-Type: application/json
+
+{"carId": "{{branch}}-SEDAN-1"}
+
+### Dana registers
+POST {{host}}/customers
+Content-Type: application/json
+
+{"username": "dana-{{$timestamp}}", "password": "{{password}}"}
+
+> {% client.global.set("dana", response.body.customerId); %}
+
+### Dana reserves a Sedan from tomorrow 10:00 for 2 days, prepaid: 2 x 49 = 98.00
+< ./scripts/dates.js
+POST {{host}}/reservations
+Authorization: Basic {{dana}} {{password}}
+Content-Type: application/json
+
+{"branch": "{{branch}}", "carType": "SEDAN", "start": "{{tomorrowAt10}}", "days": 2, "insured": false, "prepaid": true}
+
+> {%
+    client.test("Reservation is placed for 98.00", () => client.assert(response.body.total === 98, "total " + response.body.total));
+    client.global.set("reservationId", response.body.reservationId);
+%}
+
+### Dana extends it to 4 days: 4 x 49 = 196.00
+< ./scripts/dates.js
+PUT {{host}}/reservations/{{reservationId}}
+Authorization: Basic {{dana}} {{password}}
+Content-Type: application/json
+
+{"start": "{{tomorrowAt10}}", "days": 4, "insured": false}
+
+> {%
+    client.test("New total is 196.00", () => client.assert(response.body.total === 196, "total " + response.body.total));
+%}
+
+### Dana's reservations
+GET {{host}}/reservations
+Authorization: Basic {{dana}} {{password}}
+
+### Payments charged 98.00 and then the 98.00 difference
+GET {{host}}/reservations/{{reservationId}}/payments
+Authorization: Basic {{dana}} {{password}}
+
+> {%
+    client.test("196.00 is charged", () => client.assert(response.body.charged === 196, "charged " + response.body.charged));
+%}
+
+### Dana cancels
+DELETE {{host}}/reservations/{{reservationId}}
+Authorization: Basic {{dana}} {{password}}
+
+> {%
+    client.test("Reservation is cancelled", () => client.assert(response.status === 200, "status " + response.status));
+%}
+
+### The reservation is cancelled
+GET {{host}}/reservations/{{reservationId}}
+Authorization: Basic {{dana}} {{password}}
+
+> {%
+    client.test("Status is CANCELLED", () => client.assert(response.body.status === "CANCELLED", "status " + response.body.status));
+%}
+
+### Payments refunded both charges
+GET {{host}}/reservations/{{reservationId}}/payments
+Authorization: Basic {{dana}} {{password}}
+
+> {%
+    client.test("196.00 is refunded", () => client.assert(response.body.refunded === 196, "refunded " + response.body.refunded));
+%}

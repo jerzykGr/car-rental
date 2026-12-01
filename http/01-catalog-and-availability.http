@@ -1,0 +1,29 @@
+# Start CarRentalApplication with --server.port=8181, then pick the "local" environment.
+
+### The three car types: Sedan, SUV and Van
+GET {{host}}/car-types
+Authorization: Basic {{staff}} {{staffPassword}}
+
+> {%
+    client.test("Sedan, SUV and Van are offered", () => {
+        const codes = response.body.map(type => type.code);
+        client.assert(["SEDAN", "SUV", "VAN"].every(code => codes.includes(code)), "car types: " + codes);
+    });
+%}
+
+### The demo branches and their time zones
+GET {{host}}/branches
+Authorization: Basic {{staff}} {{staffPassword}}
+
+### Fleet Monitor: every car with its status and position (GDN: 3 Sedans, 2 SUVs, 2 Vans; SOP: 2, 1, 1)
+GET {{host}}/fleet-monitor
+Authorization: Basic {{staff}} {{staffPassword}}
+
+### Availability Calendar: when can a 3-day SUV rental start in Gdańsk this week?
+< ./scripts/dates.js
+GET {{host}}/fleets/GDN/SUV/availability?from={{today}}&to={{inAWeek}}&days=3
+Authorization: Basic {{staff}} {{staffPassword}}
+
+> {%
+    client.test("Calendar lists start windows", () => client.assert(response.body.startWindows.length > 0));
+%}

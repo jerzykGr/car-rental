@@ -1,0 +1,5 @@
+// The deployable Spring Boot host; nothing may depend on it (see carrental.layering).
+plugins {
+    id 'carrental.java-module'
+    id 'org.springframework.boot'
+}

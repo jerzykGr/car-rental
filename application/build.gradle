@@ -1,0 +1,19 @@
+plugins {
+    id 'carrental.application-module'
+}
+
+dependencies {
+    implementation project(':fleet')
+    implementation project(':payments')
+    implementation project(':customers')
+    implementation project(':notifications')
+
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-jdbc'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    runtimeOnly 'com.h2database:h2'
+
+    testImplementation 'org.springframework.security:spring-security-test'
+    testImplementation 'org.awaitility:awaitility'
+}

@@ -1,0 +1,86 @@
+# Two SUVs, two reservations for the same days. One car breaks down: the most recently placed
+# reservation goes At Risk. When the car is back in service, the risk is cleared.
+
+### Staff open a branch
+< ./scripts/new-branch.js
+POST {{host}}/branches
+Authorization: Basic {{staff}} {{staffPassword}}
+Content-Type: application/json
+
+{"code": "{{newBranch}}", "name": "Demo", "zoneId": "Europe/Warsaw"}
+
+### Staff add SUV 1
+POST {{host}}/fleets/{{branch}}/SUV/cars
+Authorization: Basic {{staff}} {{staffPassword}}
+Content-Type: application/json
+
+{"carId": "{{branch}}-SUV-1"}
+
+### Staff add SUV 2
+POST {{host}}/fleets/{{branch}}/SUV/cars
+Authorization: Basic {{staff}} {{staffPassword}}
+Content-Type: application/json
+
+{"carId": "{{branch}}-SUV-2"}
+
+### Erin registers
+POST {{host}}/customers
+Content-Type: application/json
+
+{"username": "erin-{{$timestamp}}", "password": "{{password}}"}
+
+> {% client.global.set("erin", response.body.customerId); %}
+
+### Finn registers
+POST {{host}}/customers
+Content-Type: application/json
+
+{"username": "finn-{{$timestamp}}", "password": "{{password}}"}
+
+> {% client.global.set("finn", response.body.customerId); %}
+
+### Erin reserves an SUV from tomorrow 10:00 for 2 days
+< ./scripts/dates.js
+POST {{host}}/reservations
+Authorization: Basic {{erin}} {{password}}
+Content-Type: application/json
+
+{"branch": "{{branch}}", "carType": "SUV", "start": "{{tomorrowAt10}}", "days": 2, "insured": false, "prepaid": false}
+
+### Finn reserves the other SUV for the same days
+< ./scripts/dates.js
+POST {{host}}/reservations
+Authorization: Basic {{finn}} {{password}}
+Content-Type: application/json
+
+{"branch": "{{branch}}", "carType": "SUV", "start": "{{tomorrowAt10}}", "days": 2, "insured": false, "prepaid": false}
+
+> {% client.global.set("finnReservation", response.body.reservationId); %}
+
+### SUV 2 breaks down
+POST {{host}}/fleets/{{branch}}/SUV/cars/{{branch}}-SUV-2/out-of-service
+Authorization: Basic {{staff}} {{staffPassword}}
+
+### Finn's reservation was placed last, so it is At Risk
+GET {{host}}/reservations/{{finnReservation}}
+Authorization: Basic {{finn}} {{password}}
+
+> {%
+    client.test("Finn's reservation is At Risk", () => client.assert(response.body.atRisk === true, "atRisk " + response.body.atRisk));
+%}
+
+### Staff see it in At-Risk Reservations
+GET {{host}}/reservations/at-risk
+Authorization: Basic {{staff}} {{staffPassword}}
+
+### SUV 2 is repaired
+POST {{host}}/fleets/{{branch}}/SUV/cars/{{branch}}-SUV-2/back-in-service
+Authorization: Basic {{staff}} {{staffPassword}}
+
+### Finn's reservation is no longer At Risk
+GET {{host}}/reservations/{{finnReservation}}
+Authorization: Basic {{finn}} {{password}}
+
+> {%
+    client.test("Risk is cleared", () => client.assert(response.body.atRisk === false, "atRisk " + response.body.atRisk));
+%}

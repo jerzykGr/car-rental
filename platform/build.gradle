@@ -1,0 +1,12 @@
+plugins {
+    id 'carrental.java-module'
+    id 'java-test-fixtures'
+}
+
+dependencies {
+    implementation 'org.slf4j:slf4j-api'
+    implementation 'org.apache.commons:commons-lang3'
+
+    testFixturesApi 'org.junit.jupiter:junit-jupiter-api'
+    testFixturesApi "com.tngtech.archunit:archunit-junit5:${archunitVersion}"
+}

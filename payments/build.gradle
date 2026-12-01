@@ -1,0 +1,13 @@
+plugins {
+    id 'carrental.java-module'
+}
+
+dependencies {
+    api project(':fleet')
+
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-jdbc'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+
+    testImplementation testFixtures(project(':platform'))
+}

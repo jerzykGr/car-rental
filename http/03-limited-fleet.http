@@ -1,0 +1,92 @@
+# The number of cars of each type is limited: a branch with one SUV and one Van.
+
+### Staff open a branch
+< ./scripts/new-branch.js
+POST {{host}}/branches
+Authorization: Basic {{staff}} {{staffPassword}}
+Content-Type: application/json
+
+{"code": "{{newBranch}}", "name": "Demo", "zoneId": "Europe/Warsaw"}
+
+### Staff add one SUV
+POST {{host}}/fleets/{{branch}}/SUV/cars
+Authorization: Basic {{staff}} {{staffPassword}}
+Content-Type: application/json
+
+{"carId": "{{branch}}-SUV-1"}
+
+### Staff add one Van
+POST {{host}}/fleets/{{branch}}/VAN/cars
+Authorization: Basic {{staff}} {{staffPassword}}
+Content-Type: application/json
+
+{"carId": "{{branch}}-VAN-1"}
+
+### Bob registers
+POST {{host}}/customers
+Content-Type: application/json
+
+{"username": "bob-{{$timestamp}}", "password": "{{password}}"}
+
+> {% client.global.set("bob", response.body.customerId); %}
+
+### Carol registers
+POST {{host}}/customers
+Content-Type: application/json
+
+{"username": "carol-{{$timestamp}}", "password": "{{password}}"}
+
+> {% client.global.set("carol", response.body.customerId); %}
+
+### Bob reserves the only SUV from tomorrow 10:00 for 2 days
+< ./scripts/dates.js
+POST {{host}}/reservations
+Authorization: Basic {{bob}} {{password}}
+Content-Type: application/json
+
+{"branch": "{{branch}}", "carType": "SUV", "start": "{{tomorrowAt10}}", "days": 2, "insured": false, "prepaid": false}
+
+> {%
+    client.test("Bob's reservation is placed", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### Carol asks for an SUV while Bob has it: rejected
+< ./scripts/dates.js
+POST {{host}}/reservations
+Authorization: Basic {{carol}} {{password}}
+Content-Type: application/json
+
+{"branch": "{{branch}}", "carType": "SUV", "start": "{{inTwoDaysAt10}}", "days": 1, "insured": false, "prepaid": false}
+
+> {%
+    client.test("No SUV is free", () => client.assert(response.status === 409, "status " + response.status));
+%}
+
+### The Availability Calendar shows when an SUV is free again
+< ./scripts/dates.js
+GET {{host}}/fleets/{{branch}}/SUV/availability?from={{today}}&to={{inAWeek}}&days=1
+Authorization: Basic {{carol}} {{password}}
+
+### Carol reserves the SUV from the moment Bob returns it
+< ./scripts/dates.js
+POST {{host}}/reservations
+Authorization: Basic {{carol}} {{password}}
+Content-Type: application/json
+
+{"branch": "{{branch}}", "carType": "SUV", "start": "{{inThreeDaysAt10}}", "days": 1, "insured": false, "prepaid": false}
+
+> {%
+    client.test("Carol's SUV reservation is placed", () => client.assert(response.status === 201, "status " + response.status));
+%}
+
+### Each car type has its own limit: the Van is free while Bob has the SUV
+< ./scripts/dates.js
+POST {{host}}/reservations
+Authorization: Basic {{carol}} {{password}}
+Content-Type: application/json
+
+{"branch": "{{branch}}", "carType": "VAN", "start": "{{inTwoDaysAt10}}", "days": 1, "insured": false, "prepaid": false}
+
+> {%
+    client.test("Carol's Van reservation is placed", () => client.assert(response.status === 201, "status " + response.status));
+%}

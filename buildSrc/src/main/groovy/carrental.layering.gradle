@@ -1,0 +1,51 @@
+// Dependency direction between modules, enforced by the build instead of by a test: a violation can only be
+// resolved by removing the dependency. The map mirrors CONTEXT-MAP.md; a context reaches only the contexts it
+// is downstream of.
+
+def allowedTargets = [
+    ':platform'     : [],
+    ':fleet'        : [':platform'],
+    ':customers'    : [':platform'],
+    ':payments'     : [':platform', ':fleet'],
+    ':notifications': [':platform', ':fleet', ':payments', ':customers'],
+    ':application'  : [':platform', ':fleet', ':customers', ':payments', ':notifications'],
+]
+
+// Filled during afterEvaluate, read in the task action: declared dependencies are complete only once the
+// module's own build script has run.
+def layeringViolations = []
+
+afterEvaluate {
+    def allowed = allowedTargets[project.path]
+    if (allowed == null) {
+        layeringViolations << "${project.path} has no entry in carrental.layering".toString()
+        return
+    }
+    configurations.each { configuration ->
+        configuration.dependencies.withType(ProjectDependency).each { dependency ->
+            if (dependency.path != project.path && !allowed.contains(dependency.path)) {
+                layeringViolations << "${project.path} -> ${dependency.path}".toString()
+            }
+        }
+    }
+}
+
+def checkLayering = tasks.register('checkModuleLayering') {
+    group = 'verification'
+    description = 'Fails when this module depends on a module the context map does not allow.'
+
+    def modulePath = project.path
+    def violations = layeringViolations
+    def allowed = allowedTargets[project.path]
+
+    doLast {
+        if (!violations.isEmpty()) {
+            throw new GradleException("Layering violation in $modulePath (may only depend on $allowed):\n" +
+                violations.unique().sort().collect { "  $it" }.join('\n'))
+        }
+    }
+}
+
+plugins.withId('java') {
+    tasks.named('check') { dependsOn(checkLayering) }
+}

@@ -1,0 +1,99 @@
+# A customer reserves an SUV starting this minute, staff hand it over and take it back,
+# and Payments charges the Prepayment first and the Return Charges at return.
+
+### Staff open a branch
+< ./scripts/new-branch.js
+POST {{host}}/branches
+Authorization: Basic {{staff}} {{staffPassword}}
+Content-Type: application/json
+
+{"code": "{{newBranch}}", "name": "Demo", "zoneId": "Europe/Warsaw"}
+
+### Staff add one SUV
+POST {{host}}/fleets/{{branch}}/SUV/cars
+Authorization: Basic {{staff}} {{staffPassword}}
+Content-Type: application/json
+
+{"carId": "{{branch}}-SUV-1"}
+
+### Alice registers
+POST {{host}}/customers
+Content-Type: application/json
+
+{"username": "alice-{{$timestamp}}", "password": "{{password}}"}
+
+> {%
+    client.test("Alice is registered", () => client.assert(response.status === 201));
+    client.global.set("alice", response.body.customerId);
+%}
+
+### Alice reserves the SUV from this minute for 3 days, insured and prepaid: 3 x (79 + 15) = 282.00
+< ./scripts/dates.js
+POST {{host}}/reservations
+Authorization: Basic {{alice}} {{password}}
+Content-Type: application/json
+
+{"branch": "{{branch}}", "carType": "SUV", "start": "{{thisMinute}}", "days": 3, "insured": true, "prepaid": true}
+
+> {%
+    client.test("Reservation is placed for 282.00", () => {
+        client.assert(response.status === 201, "status " + response.status);
+        client.assert(response.body.total === 282, "total " + response.body.total);
+    });
+    client.global.set("reservationId", response.body.reservationId);
+%}
+
+### Alice sees her reservation
+GET {{host}}/reservations/{{reservationId}}
+Authorization: Basic {{alice}} {{password}}
+
+> {%
+    client.test("Reservation is placed", () => client.assert(response.body.status === "PLACED"));
+%}
+
+### Staff see today's pickups at the branch
+< ./scripts/dates.js
+GET {{host}}/branches/{{branch}}/pickups-and-returns?date={{today}}
+Authorization: Basic {{staff}} {{staffPassword}}
+
+### Payments charged the Prepayment
+GET {{host}}/reservations/{{reservationId}}/payments
+Authorization: Basic {{alice}} {{password}}
+
+> {%
+    client.test("282.00 is charged", () => client.assert(response.body.charged === 282, "charged " + response.body.charged));
+%}
+
+### Staff hand the SUV over
+POST {{host}}/reservations/{{reservationId}}/pickup
+Authorization: Basic {{staff}} {{staffPassword}}
+Content-Type: application/json
+
+{"carId": "{{branch}}-SUV-1"}
+
+> {%
+    client.test("Car is picked up", () => client.assert(response.status === 200, "status " + response.status));
+%}
+
+### Staff take the SUV back: 120 km, 10 % fuel missing (10 x 1.50 = 15.00)
+POST {{host}}/reservations/{{reservationId}}/return
+Authorization: Basic {{staff}} {{staffPassword}}
+Content-Type: application/json
+
+{"branch": "{{branch}}", "kilometresDriven": 120, "fuelMissingPercent": 10}
+
+> {%
+    client.test("Car is returned", () => client.assert(response.status === 200, "status " + response.status));
+%}
+
+### Car History of the SUV
+GET {{host}}/cars/{{branch}}-SUV-1/history
+Authorization: Basic {{staff}} {{staffPassword}}
+
+### Payments charged the Return Charges: 282.00 + 15.00 = 297.00
+GET {{host}}/reservations/{{reservationId}}/payments
+Authorization: Basic {{alice}} {{password}}
+
+> {%
+    client.test("297.00 is charged", () => client.assert(response.body.charged === 297, "charged " + response.body.charged));
+%}

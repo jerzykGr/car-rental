@@ -1,0 +1,47 @@
+server:
+  port: 8181
+
+spring:
+  application:
+    name: car-rental
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: jdbc:h2:mem:carrental;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/fleet.sql, classpath:db/payments.sql, classpath:db/customers.sql
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+car-rental:
+  seed-demo-data: true
+  scheduler-interval: PT1M
+  staff:
+    username: staff
+    password: staff
+  rules:
+    grace-period: PT2H
+    overdue-buffer: PT24H
+    max-days: 30
+    max-days-ahead: 365
+  fake:
+    insurance-daily-premium: 15
+    payment-decline-above: 10000
+    pricing:
+      daily-rates:
+        SEDAN: 49
+        SUV: 79
+        VAN: 89
+      default-daily-rate: 59
+      drop-off-fee: 75
+      late-fee-per-hour: 10
+      fuel-per-percent: 1.5
+      included-kilometres-per-day: 300
+      price-per-extra-kilometre: 0.25
+      damage-fee: 500

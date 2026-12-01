@@ -1,0 +1,12 @@
+plugins {
+    id 'carrental.java-module'
+}
+
+dependencies {
+    implementation project(':fleet')
+    implementation project(':payments')
+    implementation project(':customers')
+    implementation 'org.springframework.boot:spring-boot-starter'
+
+    testImplementation testFixtures(project(':platform'))
+}
